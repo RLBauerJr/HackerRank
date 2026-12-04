@@ -1,0 +1,6 @@
+state.json
+state.json.tmp
+trades.csv
+.env
+__pycache__/
+.pytest_cache/
