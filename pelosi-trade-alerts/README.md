@@ -43,7 +43,38 @@ alert is printed to stdout as well.
 | Discord or Slack | `WEBHOOK_URL` (an incoming-webhook URL) |
 | Email | `SMTP_HOST`, `SMTP_PORT` (587 STARTTLS or 465 SSL), `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_EMAIL_TO`, optional `ALERT_EMAIL_FROM`. For Gmail, use an app password. |
 
-## Scheduling
+## Running it on GitHub Actions (no computer needs to stay on)
+
+`.github/workflows/pelosi-trade-alerts.yml` runs the script every 10 minutes
+on GitHub's servers. This repository is public, so the runs are free.
+
+1. **Merge this into `main`.** GitHub only runs scheduled workflows from the default branch.
+2. **Add your alert settings as secrets:** go to Settings → Secrets and variables →
+   Actions → New repository secret. Use the same names as in the
+   [Alerts](#alerts) table, for example `NTFY_TOPIC`. Leave out any you don't use.
+   Secrets are never shown in logs.
+3. **Do a first run by hand:** go to Actions → *Pelosi trade alerts* → Run workflow.
+   It records the filings already posted, with no alerts, and commits them to
+   `pelosi-trade-alerts/data/`. Tick *dry run* to preview alerts without
+   sending or saving anything.
+
+**How progress is saved.** Each run commits `data/state.json` (the filings
+already seen) and `data/trades.csv` (every trade parsed) back to `main`. A
+commit only happens when there is something new. Those commits carry
+`[skip ci]`, so they don't trigger other workflows. The data is public, the
+same as the House Clerk's own records.
+
+**Failures.** If the House Clerk is down, the run fails and GitHub emails you
+the failed run. One failure now and then is normal. Many in a row means the
+site changed or is blocking the runner.
+
+**Keep it alive.** GitHub turns off scheduled workflows in a repository after
+60 days with no activity. If that happens, you get an email and can re-enable
+the workflow on the Actions tab.
+
+Don't also run it on a schedule on your own computer. You'd get every alert twice.
+
+## Scheduling on your own computer
 
 To poll every 10 minutes with cron (`crontab -e`):
 

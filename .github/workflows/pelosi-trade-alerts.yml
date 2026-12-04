@@ -1,0 +1,77 @@
+name: Pelosi trade alerts
+
+# Polls the House Clerk for new PTR filings and sends alerts. The list of
+# filings already seen and the trade log are committed back to the repo in
+# pelosi-trade-alerts/data/, so progress carries over from run to run.
+# Scheduled runs only happen from the default branch.
+
+on:
+  schedule:
+    # Every 10 minutes, off the top of the hour, when GitHub is busiest.
+    - cron: "4-59/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print alerts instead of sending them; save nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pelosi-trade-alerts
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pelosi-trade-alerts
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pelosi-trade-alerts/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check for new filings
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_SERVER: ${{ secrets.NTFY_SERVER }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+          ALERT_EMAIL_FROM: ${{ secrets.ALERT_EMAIL_FROM }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          python pelosi_alerts.py $DRY_RUN \
+            --state-file data/state.json --log-file data/trades.csv
+
+      - name: Save progress
+        # Also after a failed poll: filings alerted before the failure are
+        # already in state.json and must not be alerted twice.
+        if: ${{ !cancelled() && !inputs.dry_run }}
+        run: |
+          [ -d data ] || exit 0
+          git add data
+          if git diff --cached --quiet; then
+            echo "Nothing new to save."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update Pelosi trade alert data [skip ci]"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"

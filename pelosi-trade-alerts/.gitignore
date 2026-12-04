@@ -1,6 +1,7 @@
-state.json
-state.json.tmp
-trades.csv
+# Local runs (the GitHub Actions job keeps its files in data/, which is committed)
+/state.json
+/state.json.tmp
+/trades.csv
 .env
 __pycache__/
 .pytest_cache/

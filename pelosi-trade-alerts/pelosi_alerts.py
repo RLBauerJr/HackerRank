@@ -473,7 +473,7 @@ def send_ntfy(session, subject: str, body: str) -> None:
     topic = os.environ.get("NTFY_TOPIC")
     if not topic:
         return
-    server = os.environ.get("NTFY_SERVER", "https://ntfy.sh").rstrip("/")
+    server = (os.environ.get("NTFY_SERVER") or "https://ntfy.sh").rstrip("/")
     headers = {"Title": subject.encode("utf-8"), "Tags": "chart_with_upwards_trend"}
     if token := os.environ.get("NTFY_TOKEN"):
         headers["Authorization"] = f"Bearer {token}"
@@ -495,7 +495,7 @@ def send_email(subject: str, body: str) -> None:
     host, to = os.environ.get("SMTP_HOST"), os.environ.get("ALERT_EMAIL_TO")
     if not (host and to):
         return
-    port = int(os.environ.get("SMTP_PORT", "587"))
+    port = int(os.environ.get("SMTP_PORT") or "587")
     user, password = os.environ.get("SMTP_USER"), os.environ.get("SMTP_PASSWORD")
     msg = EmailMessage()
     msg["Subject"] = subject
@@ -535,6 +535,7 @@ def load_state(path: Path) -> dict | None:
 
 
 def save_state(path: Path, state: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(state, indent=2, sort_keys=True))
     tmp.replace(path)
@@ -549,6 +550,7 @@ CSV_FIELDS = [
 
 
 def log_trades(path: Path, filing: Filing, report: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     new_file = not path.exists()
     with path.open("a", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=CSV_FIELDS)
@@ -635,9 +637,9 @@ def check_once(session, args) -> int:
 def build_arg_parser() -> argparse.ArgumentParser:
     here = Path(__file__).resolve().parent
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("--last", default=os.environ.get("MEMBER_LAST", "Pelosi"),
+    p.add_argument("--last", default=os.environ.get("MEMBER_LAST") or "Pelosi",
                    help="Member's last name (default: Pelosi)")
-    p.add_argument("--first", default=os.environ.get("MEMBER_FIRST", "Nancy"),
+    p.add_argument("--first", default=os.environ.get("MEMBER_FIRST") or "Nancy",
                    help="Member's first name, to tell apart members who share a last name")
     p.add_argument("--year", type=int, action="append",
                    help="Filing year to check (repeatable; default: current year)")

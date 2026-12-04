@@ -272,3 +272,18 @@ def test_dry_run_first_run_writes_no_state(tmp_path):
     session = FakeSession(SEARCH_HTML, make_zip())
     pa.check_once(session, run_args(tmp_path, dry_run=True))
     assert not (tmp_path / "state.json").exists()
+
+
+def test_empty_env_vars_from_unset_secrets_use_defaults(tmp_path, monkeypatch):
+    # GitHub Actions passes unset secrets as empty strings.
+    monkeypatch.setattr(pa, "pdf_to_text", lambda _: PTR_TEXT)
+    for var in ("NTFY_SERVER", "NTFY_TOKEN", "WEBHOOK_URL", "SMTP_HOST", "SMTP_PORT"):
+        monkeypatch.setenv(var, "")
+    monkeypatch.setenv("NTFY_TOPIC", "t")
+    data = tmp_path / "data"  # does not exist yet
+    args = run_args(tmp_path, state_file=str(data / "state.json"),
+                    log_file=str(data / "trades.csv"), alert_existing=True)
+    session = FakeSession(SEARCH_HTML, make_zip())
+    assert pa.check_once(session, args) == 2
+    assert [url for url, _, _ in session.posts] == ["https://ntfy.sh/t"] * 2
+    assert (data / "state.json").exists() and (data / "trades.csv").exists()
